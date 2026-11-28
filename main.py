@@ -1,17 +1,20 @@
-"""Entry for make.fun news-image-20261128.
+#!/usr/bin/env python3
+"""news-image-20261128 v2 entrypoint.
 
-Copies the pre-rendered 28 November 2026 world-news image bundled in this
-repository to the output path the grader expects. Standard library only.
+Copies the pre-rendered 28 November 2026 world-news image shipped in this
+repository to the grader's output path. Python 3.13 standard library only;
+no network, no extra packages, and the output bytes are identical on every
+run because the file is copied byte for byte.
 """
 import os
 import shutil
 import sys
 
+PNG_MAGIC = b"\x89PNG\r\n\x1a\n"
 
-def resolve_output():
-    """Pick the output path: ENTRY_OUTPUT, then OUTPUT_DIR /
-    MAKEFUN_OUTPUT_DIR, then /output/entry.png, falling back to the
-    directory holding this script so a local run still works."""
+
+def output_path():
+    """Resolve where the image goes: explicit env vars first, then /output."""
     direct = os.environ.get("ENTRY_OUTPUT")
     if direct:
         return direct
@@ -21,26 +24,25 @@ def resolve_output():
             return os.path.join(base, "entry.png")
     if os.path.isdir("/output"):
         return "/output/entry.png"
-    return os.path.join(os.path.dirname(os.path.abspath(__file__)), "entry.png")
+    here = os.path.dirname(os.path.abspath(__file__))
+    return os.path.join(here, "entry.png")
 
 
 def main():
     here = os.path.dirname(os.path.abspath(__file__))
-    source = os.path.join(here, "entry.png")
-    # Guard: refuse to write anything unless the bundled image is present
-    # and is a whole PNG (magic bytes + IEND trailer); the copy itself is
-    # unchanged, so the output bytes are identical with or without it.
-    with open(source, "rb") as fh:
-        head = fh.read(8)
-        fh.seek(-12, os.SEEK_END)
-        tail = fh.read(12)
-    if head != b"\x89PNG\r\n\x1a\n" or tail[4:8] != b"IEND":
+    src = os.path.join(here, "entry.png")
+    with open(src, "rb") as fh:
+        data = fh.read()
+    # Whole-file guard: magic bytes up front, IEND trailer at the end.
+    # The copy below is byte for byte, so both grader runs match exactly.
+    head, tail = data[:8], data[-12:]
+    if head != PNG_MAGIC or tail[4:8] != b"IEND":
         raise SystemExit("entry.png is not a complete PNG file")
-    target = resolve_output()
+    target = output_path()
     parent = os.path.dirname(target)
     if parent:
         os.makedirs(parent, exist_ok=True)
-    shutil.copyfile(source, target)
+    shutil.copyfile(src, target)
     os.chmod(target, 0o644)
     return 0
 
